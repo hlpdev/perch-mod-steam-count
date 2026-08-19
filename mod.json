@@ -1,0 +1,18 @@
+{
+  "api": 1,
+  "entry": "main.lua",
+  "id": "steam-player-count",
+  "scopes": [],
+  "title": "Steam Player Count",
+  "version": "0.1",
+  "widgets": [],
+  "description": "Displays the live player count for any game on Steam.",
+  "settings": [
+    {
+      "key": "appid",
+      "label": "Steam Application ID",
+      "kind": "toggle",
+      "default": false
+    }
+  ]
+}
