@@ -5,5 +5,8 @@
   "title": "Steam Player Count",
   "version": "0.2",
   "description": "Live player counts for the Steam games you pick — one widget per game.",
-  "scopes": ["steam", "timer"]
+  "scopes": [
+    "steam",
+    "timer"
+  ]
 }
