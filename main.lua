@@ -1,7 +1,3 @@
--- Steam Player Count: one widget per game the user adds in Settings.
--- Everything Steam comes through perch.steam (scope "steam") — no
--- net.http scopes at all. Widgets are created and removed on the fly
--- (perch.widget_add / widget_remove) as the games list changes.
 local displays = require("displays")
 
 perch.settings_declare({
@@ -56,12 +52,17 @@ local function add_game(host, appid)
 	})
 	games[appid] = { history = {} }
 	host.set_presence(widget_id(appid), true, { game = name, countText = "-", icon = info and info.icon or "" })
+	-- The trend line comes from Steam's own history (perch.steam.player_history),
+	-- not from samples we collect ourselves; the live count rides on top.
+	local hist = perch.steam.player_history(appid) -- cached, or nil + a fetch → on_steam
+	if hist then
+		games[appid].history = hist.points
+	end
 	local pc = perch.steam.player_count(appid) -- cached value, or nil + a fetch → on_steam
 	if pc then
-		games[appid].history[1] = pc.count
 		host.push_data(widget_id(appid), { countText = format_count(pc.count) })
-		push_chart(host, appid)
 	end
+	push_chart(host, appid)
 end
 
 local function remove_game(appid)
@@ -99,6 +100,7 @@ end
 function M.on_timer(host, name)
 	for appid in pairs(games) do
 		perch.steam.player_count(appid)
+		perch.steam.player_history(appid) -- perch refreshes it hourly at most
 	end
 end
 
@@ -108,11 +110,9 @@ function M.on_steam(host, ev)
 		return
 	end
 	if ev.kind == "player_count" then
-		g.history[#g.history + 1] = ev.count
-		while #g.history > 48 do
-			table.remove(g.history, 1)
-		end
 		host.push_data(widget_id(ev.appid), { countText = format_count(ev.count) })
+	elseif ev.kind == "player_history" then
+		g.history = ev.points
 		push_chart(host, ev.appid)
 	elseif ev.kind == "app_info" then
 		host.push_data(widget_id(ev.appid), { game = ev.name, icon = ev.header ~= "" and ev.header or ev.icon })
