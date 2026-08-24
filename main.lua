@@ -1,92 +1,102 @@
+-- Steam Player Count: one widget per game the user adds in Settings.
+-- Everything Steam comes through perch.steam (scope "steam") — no
+-- net.http scopes at all. Widgets are created and removed on the fly
+-- (perch.widget_add / widget_remove) as the games list changes.
 local displays = require("displays")
-local M = { displays = displays }
 
-local appid = "730"
-local history = {} -- seeded from steamcharts, then live samples append
+perch.settings_declare({
+    { key = "games", label = "Games", kind = "list", add_label = "Add game",
+      item = { { key = "appid", kind = "game", label = "Game" } } },
+    { key = "trend", label = "Show the trend line", kind = "toggle", default = true },
+})
 
-local function push(host, fields)
-    host.push_data("live-player-count", fields)
+local M = {}
+local games = {}   -- appid -> { history = {n, …} }
+local trend = true
+
+local function widget_id(appid) return "g" .. appid end
+
+local function format_count(n)
+    local s = tostring(n)
+    return s:reverse():gsub("(%d%d%d)", "%1,"):reverse():gsub("^,", "")
 end
 
-local function push_chart(host)
-    push(host, {
-        chart = {
-            points = history,
-            up = #history < 2 or history[#history] >= history[#history - 1],
-        },
+local function push_chart(host, appid)
+    local g = games[appid]
+    if not g then return end
+    local h = g.history
+    host.push_data(widget_id(appid), {
+        chart = trend and { points = h, up = #h < 2 or h[#h] >= h[#h - 1] } or { points = {}, up = true },
     })
 end
 
-local function trim_history()
-    while #history > 48 do table.remove(history, 1) end
-end
-
-local function seed_chart(host)
-    host.http.get("https://steamcharts.com/app/" .. appid .. "/chart-data.json", function(status, body)
-        if status ~= 200 then return end -- no seed: live samples still build the line
-
-        local parsed = perch.json.decode(body)
-        if not parsed or #parsed == 0 then return end
-
-        history = {}
-        for i = math.max(1, #parsed - 40), #parsed do
-            local point = parsed[i]
-            if point and point[2] then history[#history + 1] = point[2] end
-        end
-        push_chart(host)
-    end)
-end
-
-local function poll(host)
-    host.http.get("https://api.steampowered.com/ISteamUserStats/GetNumberOfCurrentPlayers/v1/?appid=" .. appid, function(status, body)
-        if status ~= 200 then return end -- keep the last good number, never blank
-
-        local parsed = perch.json.decode(body)
-        local count = parsed and parsed.response and parsed.response.player_count
-        if not count then return end
-
-        history[#history + 1] = count
-        trim_history()
-
-        push(host, {
-            countText = tostring(count):reverse():gsub("(%d%d%d)", "%1,"):reverse():gsub("^,", ""),
-        })
-        push_chart(host)
-    end)
-end
-
-local function identify(host)
-    host.http.get("https://store.steampowered.com/api/appdetails?appids=" .. appid, function(status, body)
-        if status ~= 200 then return end
-
-        local parsed = perch.json.decode(body)
-        local data = parsed and parsed[appid] and parsed[appid].data
-        if data then
-            push(host, { game = data.name, icon = data.header_image })
-        end
-    end)
-end
-
-function M.on_start(host)
-    host.set_presence("live-player-count", true, { game = "...", countText = "-" })
-    seed_chart(host)
-    identify(host)
-    poll(host)
-    host.timer("poll", 150000) -- 2.5 min = 24 req/h, under the 30/h per-host cap
-end
-
-function M.on_timer(host)
-    poll(host)
-end
-
-function M.on_configure(host, settings)
-    if settings.appid and settings.appid ~= appid then
-        appid = settings.appid
-        history = {}
-        seed_chart(host)
-        identify(host)
-        poll(host)
+local function add_game(host, appid)
+    local info = perch.steam.app_info(appid)   -- local name/icon now; store details arrive as on_steam
+    local name = (info and info.name ~= "") and info.name or ("App " .. appid)
+    perch.widget_add({
+        id = widget_id(appid), label = name, urgency = "ambient",
+        contexts = { expanded = { display = "card" } },
+        preview = { game = name, countText = "1,436,921", icon = info and info.icon or "",
+                    chart = { points = { 1, 8, 3, 4, 2, 8, 4, 12 }, up = true } },
+    })
+    games[appid] = { history = {} }
+    host.set_presence(widget_id(appid), true, { game = name, countText = "-", icon = info and info.icon or "" })
+    local pc = perch.steam.player_count(appid)   -- cached value, or nil + a fetch → on_steam
+    if pc then
+        games[appid].history[1] = pc.count
+        host.push_data(widget_id(appid), { countText = format_count(pc.count) })
+        push_chart(host, appid)
     end
 end
 
-return M
+local function remove_game(appid)
+    perch.widget_remove(widget_id(appid))
+    games[appid] = nil
+end
+
+function M.on_configure(host, settings)
+    trend = settings.trend ~= false
+    local want = {}
+    for _, row in ipairs(settings.games or {}) do
+        if row.appid and row.appid ~= "" then want[row.appid] = true end
+    end
+    for appid in pairs(want) do
+        if not games[appid] then add_game(host, appid) end
+    end
+    for appid in pairs(games) do
+        if not want[appid] then remove_game(appid) end
+    end
+    for appid in pairs(games) do push_chart(host, appid) end
+end
+
+function M.on_start(host)
+    host.timer("poll", 150000)   -- perch floors Steam fetches at 60 s per game anyway
+end
+
+function M.on_timer(host, name)
+    for appid in pairs(games) do perch.steam.player_count(appid) end
+end
+
+function M.on_steam(host, ev)
+    local g = games[ev.appid or ""]
+    if not g then return end
+    if ev.kind == "player_count" then
+        g.history[#g.history + 1] = ev.count
+        while #g.history > 48 do table.remove(g.history, 1) end
+        host.push_data(widget_id(ev.appid), { countText = format_count(ev.count) })
+        push_chart(host, ev.appid)
+    elseif ev.kind == "app_info" then
+        host.push_data(widget_id(ev.appid), { game = ev.name, icon = ev.header ~= "" and ev.header or ev.icon })
+        -- The widget's NAME (Layout gallery, priority stack) follows the
+        -- store's title: widget_add is an upsert, placements survive.
+        perch.widget_add({
+            id = widget_id(ev.appid), label = ev.name, urgency = "ambient",
+            contexts = { expanded = { display = "card" } },
+            preview = { game = ev.name, countText = "1,436,921", icon = ev.header,
+                        chart = { points = { 1, 8, 3, 4, 2, 8, 4, 12 }, up = true } },
+        })
+    end
+end
+
+return { displays = displays, on_configure = M.on_configure, on_start = M.on_start,
+         on_timer = M.on_timer, on_steam = M.on_steam }

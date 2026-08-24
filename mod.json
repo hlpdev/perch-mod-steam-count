@@ -3,36 +3,7 @@
   "entry": "main.lua",
   "id": "steam-player-count",
   "title": "Steam Player Count",
-  "version": "0.1",
-  "description": "Displays the live player count for any game on Steam.",
-  "scopes": [
-    "timer",
-    "net.http:api.steampowered.com",
-    "net.http:store.steampowered.com",
-    "net.http:steamcharts.com"
-  ],
-  "widgets": [
-    {
-      "id": "live-player-count",
-      "label": "Live Player Count",
-      "urgency": "ambient",
-      "contexts": {
-        "expanded": { "display": "card" }
-      },
-      "preview": {
-        "game": "Counter-Strike 2",
-        "countText": "1,436,921",
-        "icon": "",
-        "chart": { "points": [1, 8, 3, 4, 2, 8, 4, 12], "up": true }
-      }
-    }
-  ],
-  "settings": [
-    {
-      "key": "appid",
-      "label": "Steam Application ID",
-      "kind": "text",
-      "default": "730"
-    }
-  ]
+  "version": "0.2",
+  "description": "Live player counts for the Steam games you pick — one widget per game.",
+  "scopes": ["steam", "timer"]
 }
