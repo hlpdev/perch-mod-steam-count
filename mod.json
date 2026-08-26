@@ -3,7 +3,7 @@
   "entry": "main.lua",
   "id": "steam-player-count",
   "title": "Steam Player Count",
-  "version": "0.2",
+  "version": "0.3",
   "description": "Live player counts for the Steam games you pick \u2014 one widget per game.",
   "scopes": [
     "steam"
