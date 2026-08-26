@@ -42,7 +42,7 @@ local function add_game(host, appid)
 		id = widget_id(appid),
 		label = name,
 		urgency = "ambient",
-		contexts = { widget = { display = "card" } },
+		contexts = { page = { display = "card" } },
 		preview = {
 			game = name,
 			countText = "1,436,921",
@@ -122,7 +122,7 @@ function M.on_steam(host, ev)
 			id = widget_id(ev.appid),
 			label = ev.name,
 			urgency = "ambient",
-			contexts = { widget = { display = "card" } },
+			contexts = { page = { display = "card" } },
 			preview = {
 				game = ev.name,
 				countText = "1,436,921",
