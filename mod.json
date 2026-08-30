@@ -1,10 +1,10 @@
 {
-  "api": 1,
-  "entry": "main.lua",
+  "api": 2,
   "id": "steam-player-count",
   "title": "Steam Player Count",
-  "version": "0.3",
-  "description": "Live player counts for the Steam games you pick \u2014 one widget per game.",
+  "version": "0.4",
+  "description": "Live player counts for the Steam games you pick — one widget per game.",
+  "entry": "main.lua",
   "scopes": [
     "steam"
   ]
