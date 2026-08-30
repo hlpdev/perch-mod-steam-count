@@ -114,10 +114,10 @@ perch.steam.on_event:connect(function(ev)
 		g.history = ev.points
 		push_chart(ev.appid)
 	elseif ev.kind == "app_info" then
-		g.w:push({ game = ev.name, icon = ev.header ~= "" and ev.header or ev.icon })
+		g.w:push({ game = ev.name, icon = ev.icon }) -- square client icon, never the header capsule
 		-- The widget's NAME (Layout gallery, priority stack) follows the
 		-- store's title: register() is an upsert, placements survive.
-		g.w = register_widget(ev.appid, ev.name, ev.header)
+		g.w = register_widget(ev.appid, ev.name, ev.icon)
 	end
 end)
 

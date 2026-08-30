@@ -7,7 +7,8 @@ return {
 	data = {
 		game = "Team Fortress 2",
 		countText = "1,436,921",
-		icon = "",
+		-- TF2's real square client icon (Steam CDN, stable hash)
+		icon = "https://cdn.cloudflare.steamstatic.com/steamcommunity/public/images/apps/440/e3f595a92552da3d664ad00277fad2107345f743.jpg",
 		chart = { points = { 1, 8, 3, 4, 2, 8, 4, 12 }, up = true },
 	},
 }
