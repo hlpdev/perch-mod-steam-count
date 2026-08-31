@@ -46,11 +46,15 @@ local function register_widget(appid, name, icon)
 end
 
 local function add_game(appid)
-	local info = perch.steam.app_info(appid) -- local name/icon now; store details arrive on perch.steam.on_event
+	local info = perch.steam.app_info(appid) -- local name now; store details arrive on perch.steam.on_event
 	local name = (info and info.name ~= "") and info.name or ("App " .. appid)
-	local w = register_widget(appid, name, info and info.icon or "")
+	-- The SQUARE client icon for ANY game, installed or not (perch DEC-0314):
+	-- one keyless GetItems lookup, cached; a miss lands as kind="art".
+	local art = perch.steam.art(appid)
+	local icon = art and art.icon or ""
+	local w = register_widget(appid, name, icon)
 	games[appid] = { w = w, history = {} }
-	w:present({ game = name, countText = "-", icon = info and info.icon or "" })
+	w:present({ game = name, countText = "-", icon = icon })
 	-- The trend line comes from Steam's own history (perch.steam.player_history),
 	-- not from samples we collect ourselves; the live count rides on top.
 	local hist = perch.steam.player_history(appid) -- cached, or nil + a fetch → on_event
@@ -113,11 +117,16 @@ perch.steam.on_event:connect(function(ev)
 	elseif ev.kind == "player_history" then
 		g.history = ev.points
 		push_chart(ev.appid)
+	elseif ev.kind == "art" then
+		-- The genuine square icon landed (works for games we do NOT have
+		-- installed — that is the whole point of DEC-0314).
+		g.icon = ev.icon
+		g.w:push({ icon = ev.icon })
 	elseif ev.kind == "app_info" then
-		g.w:push({ game = ev.name, icon = ev.icon }) -- square client icon, never the header capsule
+		g.w:push({ game = ev.name })
 		-- The widget's NAME (Layout gallery, priority stack) follows the
 		-- store's title: register() is an upsert, placements survive.
-		g.w = register_widget(ev.appid, ev.name, ev.icon)
+		g.w = register_widget(ev.appid, ev.name, g.icon or "")
 	end
 end)
 

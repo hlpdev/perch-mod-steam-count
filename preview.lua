@@ -7,8 +7,10 @@ return {
 	data = {
 		game = "Team Fortress 2",
 		countText = "1,436,921",
-		-- TF2's real square client icon (Steam CDN, stable hash)
-		icon = "https://cdn.cloudflare.steamstatic.com/steamcommunity/public/images/apps/440/e3f595a92552da3d664ad00277fad2107345f743.jpg",
+		-- TF2's real square client icon — the exact URL perch.steam.art()
+		-- produces at runtime (community_icon hash from GetItems), so the
+		-- thumbnail matches what a user actually sees on the card.
+		icon = "https://cdn.cloudflare.steamstatic.com/steamcommunity/public/images/apps/440/f568912870a4684f9ec76277a1a404dda6bab213.jpg",
 		chart = { points = { 1, 8, 3, 4, 2, 8, 4, 12 }, up = true },
 	},
 }
