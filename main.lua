@@ -14,11 +14,6 @@ perch.settings.declare {
 local games = {} -- appid -> { w = widget handle, history = {n, …} }
 local trend = true
 
-local function format_count(n)
-	local s = tostring(n)
-	return s:reverse():gsub("(%d%d%d)", "%1,"):reverse():gsub("^,", "")
-end
-
 local function push_chart(appid)
 	local g = games[appid]
 	if not g then
@@ -46,24 +41,24 @@ local function register_widget(appid, name, icon)
 end
 
 local function add_game(appid)
-	local info = perch.steam.app_info(appid) -- local name now; store details arrive on perch.steam.on_event
+	local info = perch.steam.app_info(appid) -- local name now; the store title arrives on on_app_info
 	local name = (info and info.name ~= "") and info.name or ("App " .. appid)
 	-- The SQUARE client icon for ANY game, installed or not (perch DEC-0314):
 	-- one keyless GetItems lookup, cached; a miss lands as kind="art".
-	local art = perch.steam.art(appid)
+	local art = perch.steam.artwork(appid)
 	local icon = art and art.icon or ""
 	local w = register_widget(appid, name, icon)
 	games[appid] = { w = w, history = {} }
 	w:present({ game = name, countText = "-", icon = icon })
 	-- The trend line comes from Steam's own history (perch.steam.player_history),
 	-- not from samples we collect ourselves; the live count rides on top.
-	local hist = perch.steam.player_history(appid) -- cached, or nil + a fetch → on_event
+	local hist = perch.steam.player_history(appid) -- cached, or nil + a fetch → on_player_history
 	if hist then
 		games[appid].history = hist.points
 	end
-	local pc = perch.steam.player_count(appid) -- cached value, or nil + a fetch → on_event
+	local pc = perch.steam.player_count(appid) -- cached value, or nil + a fetch → on_player_count
 	if pc then
-		w:push({ countText = format_count(pc.count) })
+		w:push({ countText = perch.text.number(pc.count) })
 	end
 	push_chart(appid)
 end
@@ -107,25 +102,42 @@ poll.on_fire:connect(function()
 	end
 end)
 
-perch.steam.on_event:connect(function(ev)
-	local g = games[ev.appid or ""]
-	if not g then
-		return
+-- A signal per event (perch DEC-0317): no switching on a `kind` string.
+local function tracked(appid)
+	return games[appid or ""]
+end
+
+perch.steam.on_player_count:connect(function(ev)
+	local g = tracked(ev.appid)
+	if g then
+		g.w:push({ countText = perch.text.number(ev.count) })
 	end
-	if ev.kind == "player_count" then
-		g.w:push({ countText = format_count(ev.count) })
-	elseif ev.kind == "player_history" then
+end)
+
+perch.steam.on_player_history:connect(function(ev)
+	local g = tracked(ev.appid)
+	if g then
 		g.history = ev.points
 		push_chart(ev.appid)
-	elseif ev.kind == "art" then
-		-- The genuine square icon landed (works for games we do NOT have
-		-- installed — that is the whole point of DEC-0314).
+	end
+end)
+
+perch.steam.on_artwork:connect(function(ev)
+	-- The genuine square icon landed — it works for games we do NOT have
+	-- installed, which is the whole point of DEC-0314.
+	local g = tracked(ev.appid)
+	if g then
 		g.icon = ev.icon
 		g.w:push({ icon = ev.icon })
-	elseif ev.kind == "app_info" then
+	end
+end)
+
+perch.steam.on_app_info:connect(function(ev)
+	local g = tracked(ev.appid)
+	if g then
 		g.w:push({ game = ev.name })
 		-- The widget's NAME (Layout gallery, priority stack) follows the
-		-- store's title: register() is an upsert, placements survive.
+		-- store's title: register() is an upsert, so placements survive.
 		g.w = register_widget(ev.appid, ev.name, g.icon or "")
 	end
 end)

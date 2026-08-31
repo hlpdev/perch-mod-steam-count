@@ -7,7 +7,7 @@ return {
 	data = {
 		game = "Team Fortress 2",
 		countText = "1,436,921",
-		-- TF2's real square client icon — the exact URL perch.steam.art()
+		-- TF2's real square client icon — the exact URL perch.steam.artwork()
 		-- produces at runtime (community_icon hash from GetItems), so the
 		-- thumbnail matches what a user actually sees on the card.
 		icon = "https://cdn.cloudflare.steamstatic.com/steamcommunity/public/images/apps/440/f568912870a4684f9ec76277a1a404dda6bab213.jpg",
