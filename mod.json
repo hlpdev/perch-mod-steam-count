@@ -3,7 +3,7 @@
   "id": "steam-player-count",
   "title": "Steam Player Count",
   "version": "0.5",
-  "description": "Live player counts for the Steam games you pick — one widget per game.",
+  "description": "Live player counts for the Steam games you pick - one widget per game.",
   "entry": "main.lua",
   "preview": "preview.lua",
   "scopes": [
